@@ -33,6 +33,13 @@ button{background:var(--acc);color:#042114;font-weight:800;border:0}
 <p class="mut">🧍 = você, depois de ativar a localização.</p><p class="mut"><span style="color:#35d07f">●</span> 4031-10 &nbsp;<span style="color:#4da3ff">●</span> 5142-10 &nbsp;<span style="color:#ff8a5c">●</span> 4222-10 &nbsp;<span style="color:#c792ff">●</span> 314J-10</p></section>
 <section class="card"><div class="label">Ônibus mais perto do ponto</div><div id="list"></div>
 <button id="refresh">Atualizar agora</button><p class="mut" id="updated"></p></section>
+<section class="card"><div class="label">Bilhete Único</div>
+<p class="mut">A SPTrans não libera o saldo para outros aplicativos: ele só aparece com seu login (CPF e senha) no site oficial. Toque abaixo, entre e veja saldo e extrato — sem depender do terminal da estação.</p>
+<a href="https://www.sptrans.com.br/atendimento" target="_blank" rel="noopener" style="display:block;text-align:center;background:var(--acc);color:#042114;font-weight:800;border-radius:14px;padding:14px;text-decoration:none;margin:8px 0">💳 Consultar saldo na SPTrans</a>
+<label class="label" for="saldo">Anotar último saldo visto (fica só neste aparelho)</label>
+<input id="saldo" inputmode="decimal" placeholder="Ex.: 42,50" style="width:100%;font:inherit;border-radius:14px;border:1px solid #2a5c47;background:#08241b;color:var(--txt);padding:14px;margin:8px 0">
+<button id="saveSaldo">Salvar anotação</button>
+<p class="mut" id="saldoInfo"></p></section>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -104,8 +111,17 @@ $('locate').onclick=()=>{
     $('locInfo').textContent='Não consegui pegar sua localização ('+err.message+'). Confira se permitiu a localização para este site e toque de novo.';
   },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
 };
-$('refresh').onclick=()=>load().catch(e=>$('status').textContent='Erro: '+e.message);
+$('refresh').onclick=()=>function showSaldo(){const v=localStorage.getItem('busunion.saldo');const t=localStorage.getItem('busunion.saldo.quando');$('saldoInfo').textContent=v?('Último saldo anotado: R$ '+v+(t?' em '+new Date(t).toLocaleString('pt-BR'):'')):'Nenhum saldo anotado ainda.';if(v)$('saldo').value=v}
+$('saveSaldo').onclick=()=>{const v=$('saldo').value.trim();if(!v)return;localStorage.setItem('busunion.saldo',v);localStorage.setItem('busunion.saldo.quando',new Date().toISOString());showSaldo()};
+showSaldo();
+load().catch(e=>$('status').textContent='Erro: '+e.message);
+function showSaldo(){const v=localStorage.getItem('busunion.saldo');const t=localStorage.getItem('busunion.saldo.quando');$('saldoInfo').textContent=v?('Último saldo anotado: R$ '+v+(t?' em '+new Date(t).toLocaleString('pt-BR'):'')):'Nenhum saldo anotado ainda.';if(v)$('saldo').value=v}
+$('saveSaldo').onclick=()=>{const v=$('saldo').value.trim();if(!v)return;localStorage.setItem('busunion.saldo',v);localStorage.setItem('busunion.saldo.quando',new Date().toISOString());showSaldo()};
+showSaldo();
 load().catch(e=>$('status').textContent='Aguardando primeira atualização: '+e.message);
-setInterval(()=>load().catch(()=>{}),60000);
+setInterval(()=>function showSaldo(){const v=localStorage.getItem('busunion.saldo');const t=localStorage.getItem('busunion.saldo.quando');$('saldoInfo').textContent=v?('Último saldo anotado: R$ '+v+(t?' em '+new Date(t).toLocaleString('pt-BR'):'')):'Nenhum saldo anotado ainda.';if(v)$('saldo').value=v}
+$('saveSaldo').onclick=()=>{const v=$('saldo').value.trim();if(!v)return;localStorage.setItem('busunion.saldo',v);localStorage.setItem('busunion.saldo.quando',new Date().toISOString());showSaldo()};
+showSaldo();
+load().catch(()=>{}),60000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
