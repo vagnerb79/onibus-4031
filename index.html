@@ -27,6 +27,8 @@ button{background:var(--acc);color:#042114;font-weight:800;border:0}
 <label class="label" for="direction">Sentido</label>
 <select id="direction"></select>
 <div id="status" class="mut">Carregando…</div>
+<button id="locate">📍 Usar minha localização</button>
+<p class="mut" id="locInfo">Sem localização, uso o ponto fixo da Av. Casa Grande, 725.</p>
 </section>
 <section class="card"><div class="label">Mapa</div><div id="map"></div>
 <p class="mut">📍 amarelo = seu ponto (Av. Casa Grande, 725).</p><p class="mut"><span style="color:#35d07f">●</span> 4031-10 &nbsp;<span style="color:#4da3ff">●</span> 5142-10 &nbsp;<span style="color:#ff8a5c">●</span> 4222-10 &nbsp;<span style="color:#c792ff">●</span> 314J-10</p></section>
@@ -37,11 +39,13 @@ button{background:var(--acc);color:#042114;font-weight:800;border:0}
 <script>
 const COLORS={'4031-10':'#35d07f','5142-10':'#4da3ff','4222-10':'#ff8a5c','314J-10':'#c792ff'};
 const STOP={lat:-23.599954,lon:-46.5136945,name:'Av. Casa Grande, 725'};
+let myPos=null,myMarker=null,watchId=null;
 const $=id=>document.getElementById(id);
 let dados=null,map,markers=[];
 map=L.map('map').setView([STOP.lat,STOP.lon],15);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
 L.marker([STOP.lat,STOP.lon],{icon:L.divIcon({className:'',html:'<div class="stopIcon">📍</div>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map).bindPopup(STOP.name);
+function refPos(){return myPos||STOP}
 function distKm(a,b,c,d){const R=6371,r=x=>x*Math.PI/180;const h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function currentLine(){return dados?.linhas?.find(l=>l.letreiro===$('line').value)}
 function currentDir(){return currentLine()?.sentidos?.find(s=>String(s.cl)===$('direction').value)}
@@ -57,16 +61,16 @@ function render(){
   const dir=currentDir(); if(!dir)return;
   localStorage.setItem('onibus.line',$('line').value);
   localStorage.setItem('onibus.dir.'+$('line').value,String(dir.cl));
-  const vs=(dir.veiculos||[]).map(v=>({...v,km:distKm(STOP.lat,STOP.lon,v.py,v.px)})).sort((a,b)=>a.km-b.km);
+  const rp=refPos();const vs=(dir.veiculos||[]).map(v=>({...v,km:distKm(rp.lat,rp.lon,v.py,v.px)})).sort((a,b)=>a.km-b.km);
   vs.forEach(v=>{
     const m=L.marker([v.py,v.px],{icon:L.divIcon({className:'',html:'<div class="busIcon" style="--c:'+(COLORS[$('line').value]||'#35d07f')+'">🚌</div>',iconSize:[30,30],iconAnchor:[15,15]})})
       .addTo(map).bindPopup('Ônibus '+v.p+'<br>'+v.km.toFixed(1)+' km do ponto'+(v.a?'<br>♿ acessível':''));
     markers.push(m);
   });
   if(vs.length){
-    const bounds=L.latLngBounds([[STOP.lat,STOP.lon],...vs.slice(0,6).map(v=>[v.py,v.px])]);
+    const bounds=L.latLngBounds([[rp.lat,rp.lon],...vs.slice(0,6).map(v=>[v.py,v.px])]);
     map.fitBounds(bounds.pad(0.15));
-  } else map.setView([STOP.lat,STOP.lon],15);
+  } else map.setView([rp.lat,rp.lon],15);
   $('list').innerHTML=vs.length?vs.slice(0,6).map(v=>{
     const mins=Math.max(1,Math.round(v.km/18*60));
     return `<div class="row"><span><span style="color:${COLORS[$('line').value]||'#35d07f'}">●</span> 🚌 ${v.p}${v.a?' ♿':''}</span><strong>${v.km.toFixed(1)} km · ~${mins} min</strong></div>`;
@@ -85,6 +89,21 @@ async function load(){
 }
 $('line').onchange=fillDirections;
 $('direction').onchange=render;
+$('locate').onclick=()=>{
+  if(!navigator.geolocation){$('locInfo').textContent='Este aparelho não oferece localização.';return}
+  $('locInfo').textContent='Pedindo sua localização… permita o acesso quando o celular perguntar.';
+  if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+  watchId=navigator.geolocation.watchPosition(pos=>{
+    myPos={lat:pos.coords.latitude,lon:pos.coords.longitude};
+    if(myMarker)map.removeLayer(myMarker);
+    myMarker=L.marker([myPos.lat,myPos.lon],{icon:L.divIcon({className:'',html:'<div class="stopIcon">🧍</div>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map).bindPopup('Você está aqui');
+    $('locInfo').textContent='Usando sua localização atual (precisão ~'+Math.round(pos.coords.accuracy)+' m). Distâncias calculadas a partir de você.';
+    $('locate').textContent='📍 Localização ativa — tocar para atualizar';
+    render();
+  },err=>{
+    $('locInfo').textContent='Não consegui pegar sua localização ('+err.message+'). Continuei usando o ponto fixo da Casa Grande. Confira se permitiu a localização para este site.';
+  },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+};
 $('refresh').onclick=()=>load().catch(e=>$('status').textContent='Erro: '+e.message);
 load().catch(e=>$('status').textContent='Aguardando primeira atualização: '+e.message);
 setInterval(()=>load().catch(()=>{}),60000);
