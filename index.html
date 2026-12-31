@@ -62,7 +62,7 @@ details summary{cursor:pointer;font-weight:700}code{word-break:break-all}
 <script>
 const API='https://api.olhovivo.sptrans.com.br/v2.1';
 const $=id=>document.getElementById(id);
-let lineCode=null, timer=null;
+let lineCode=null, timer=null, dadosCache=null;
 const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 function setStatus(t,cls='mut'){const e=$('status');e.textContent=t;e.className=cls}
 async function api(path,opts={}){
@@ -125,7 +125,44 @@ async function forecast(){
   $('updated').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR')+(data?.hr?' · horário SPTrans '+data.hr:'')+'. Atualiza sozinho a cada 30 segundos.';
   setStatus('Consulta funcionando.','mut');
 }
+
+async function loadDados(){
+  const r=await fetch('dados.json?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok) throw new Error('dados.json ainda não existe');
+  dadosCache=await r.json();
+  const sel=$('stop'); sel.innerHTML='';
+  (dadosCache.pontos||[]).forEach(item=>{
+    const o=document.createElement('option');o.value=item.parada.cp;
+    o.textContent=(item.parada.np||'Ponto')+' — '+(item.parada.ed||'');
+    sel.appendChild(o);
+  });
+  const saved=localStorage.getItem('onibus4031.stop');
+  if(saved && [...sel.options].some(o=>o.value===saved)) sel.value=saved;
+  $('setup').style.display='none';
+  renderDados();
+  clearInterval(timer); timer=setInterval(()=>loadDados().catch(()=>{}),60000);
+}
+function renderDados(){
+  const stop=$('stop').value;
+  const item=(dadosCache?.pontos||[]).find(i=>String(i.parada.cp)===String(stop));
+  const vehicles=item?.previsao?.p?.l?.[0]?.vs||[];
+  const rows=vehicles.map(v=>({prefix:v.p,time:v.t,accessible:v.a,mins:minutesUntil(v.t)})).filter(v=>v.mins!==null).sort((a,b)=>a.mins-b.mins);
+  if(!rows.length){
+    $('eta').innerHTML='— <small>min</small>';
+    $('etaText').textContent='Nenhum ônibus da 4031 com previsão neste ponto na última atualização.';
+    $('list').innerHTML='';
+  }else{
+    const first=rows[0];
+    $('eta').innerHTML=(first.mins<=0?'chegando':first.mins+' <small>min</small>');
+    $('etaText').textContent='Previsão de chegada às '+first.time+' no ponto selecionado.';
+    $('list').innerHTML=rows.slice(0,5).map(v=>`<div class="next"><span>Ônibus ${v.prefix}${v.accessible?' ♿':''}</span><strong>${v.time} · ${v.mins<=0?'chegando':v.mins+' min'}</strong></div>`).join('');
+  }
+  const when=dadosCache?.atualizado_em?new Date(dadosCache.atualizado_em).toLocaleTimeString('pt-BR'):'';
+  $('updated').textContent='Dados da SPTrans atualizados às '+when+'. Nova consulta automática a cada poucos minutos.';
+  setStatus('Consulta funcionando pela atualização automática.','mut');
+}
 async function start(){
+  try{ await loadDados(); return; }catch(e){ console.log('sem dados.json ainda',e); }
   const token=localStorage.getItem('onibus4031.token');
   if(!token){$('setup').style.display='block';return}
   $('setup').style.display='none';
@@ -137,7 +174,7 @@ async function start(){
     clearInterval(timer); timer=setInterval(()=>forecast().catch(e=>setStatus(e.message,'err')),30000);
   }catch(e){
     console.error(e);
-    setStatus('Não consegui consultar: '+e.message+' Se o navegador bloquear a chamada direta à SPTrans, me avise que eu ajusto a rota do app.','err');
+    setStatus('O navegador bloqueou a chamada direta à SPTrans (CORS). Não é erro do seu token. Falta ativar a atualização automática no GitHub — peça as instruções ao BMO.','err');
     $('setup').style.display='block';
   }
 }
@@ -147,7 +184,7 @@ $('saveToken').onclick=()=>{
   localStorage.setItem('onibus4031.token',t); $('token').value=''; start();
 };
 $('refresh').onclick=()=>start();
-$('stop').onchange=()=>forecast().catch(e=>setStatus(e.message,'err'));
+$('stop').onchange=()=>{localStorage.setItem('onibus4031.stop',$('stop').value); if(dadosCache) renderDados(); else forecast().catch(e=>setStatus(e.message,'err'))};
 $('clearToken').onclick=()=>{localStorage.removeItem('onibus4031.token');location.reload()};
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 start();
