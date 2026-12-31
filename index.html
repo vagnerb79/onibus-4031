@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ônibus 4031 — Casa Grande</title>
+<meta name="theme-color" content="#0b3d2e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#071f18;--card:#0e2f24;--card2:#123a2c;--txt:#f2fff8;--mut:#a7c9b8;--acc:#35d07f;--warn:#ffd166;--err:#ff7b7b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(180deg,#071f18,#0a2a20);color:var(--txt);min-height:100dvh;padding:20px 16px 32px}
+.wrap{max-width:560px;margin:0 auto}
+h1{font-size:28px;margin:8px 0 2px}.sub{color:var(--mut);margin:0 0 18px;line-height:1.45}
+.card{background:var(--card);border:1px solid #1d4a38;border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.big{font-size:64px;font-weight:800;line-height:1;letter-spacing:-2px}.big small{font-size:22px;letter-spacing:0;color:var(--mut)}
+.label{color:var(--mut);text-transform:uppercase;font-size:12px;letter-spacing:.12em;font-weight:700}
+.next{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #1d4a38}.next:first-of-type{border-top:0}
+button,input,select{width:100%;font:inherit;border-radius:14px;border:1px solid #2a5c47;background:#08241b;color:var(--txt);padding:14px;margin:8px 0}
+button{background:var(--acc);color:#042114;font-weight:800;border:0;cursor:pointer}button.secondary{background:var(--card2);color:var(--txt);border:1px solid #2a5c47}
+a{color:var(--acc)} .mut{color:var(--mut)} .err{color:var(--err)} .warn{color:var(--warn)}
+.pill{display:inline-block;background:#16452f;color:#b9f4d2;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:700}
+details summary{cursor:pointer;font-weight:700}code{word-break:break-all}
+</style>
+</head>
+<body><main class="wrap">
+<div class="pill">🚌 SPTrans · Olho Vivo</div>
+<h1>4031-10</h1>
+<p class="sub">Sentido <strong>Parque Santa Madalena</strong><br>Ponto na <strong>Av. Casa Grande</strong> (Estrada da Casa Grande)</p>
+
+<section class="card" id="setup">
+<div class="label">Primeiro uso</div>
+<p class="mut">Para consultar a previsão em tempo real, cole seu token gratuito da API Olho Vivo da SPTrans. Ele fica salvo <strong>só neste aparelho</strong> e não é enviado para nenhum outro lugar além da SPTrans.</p>
+<input id="token" type="password" autocomplete="off" placeholder="Cole o token da SPTrans">
+<button id="saveToken">Salvar token e consultar</button>
+<p class="mut">Ainda não tem token? Crie uma conta de desenvolvedor e um aplicativo na área de desenvolvedores da SPTrans:
+<a href="https://www.sptrans.com.br/desenvolvedores/api-do-olho-vivo-guia-de-referencia/" target="_blank" rel="noopener">abrir instruções da SPTrans</a>.</p>
+</section>
+
+<section class="card">
+<label class="label" for="stop">Seu ponto na Casa Grande</label>
+<select id="stop"><option value="">Consultando pontos da linha…</option></select>
+<div id="status" class="mut">Aguardando token.</div>
+</section>
+
+<section class="card">
+<div class="label">Próximo ônibus</div>
+<div class="big" id="eta">— <small>min</small></div>
+<p id="etaText" class="mut">Quando a consulta funcionar, o tempo de espera aparece aqui.</p>
+<div id="list"></div>
+<button id="refresh">Atualizar agora</button>
+<p class="mut" id="updated"></p>
+</section>
+
+<details class="card"><summary>Como instalar no celular</summary>
+<p class="mut">No iPhone: abra este link no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”. No Android/Chrome: menu ⋮ → “Instalar app” ou “Adicionar à tela inicial”.</p>
+<button class="secondary" id="clearToken">Apagar token deste aparelho</button>
+</details>
+</main>
+<script>
+const API='https://api.olhovivo.sptrans.com.br/v2.1';
+const $=id=>document.getElementById(id);
+let lineCode=null, timer=null;
+const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+function setStatus(t,cls='mut'){const e=$('status');e.textContent=t;e.className=cls}
+async function api(path,opts={}){
+  const r=await fetch(API+path,{credentials:'include',...opts});
+  if(!r.ok) throw new Error('SPTrans respondeu '+r.status);
+  const txt=await r.text();
+  try{return JSON.parse(txt)}catch{return txt}
+}
+async function auth(token){
+  const r=await api('/Login/Autenticar?token='+encodeURIComponent(token),{method:'POST'});
+  if(r!==true && r!=='true') throw new Error('Token recusado pela SPTrans. Confira se copiou inteiro.');
+}
+async function discover(){
+  const lines=await api('/Linha/Buscar?termosBusca=4031');
+  const candidates=(Array.isArray(lines)?lines:[]).filter(l=>String(l.lt)==='4031' && Number(l.tl)===10);
+  // destino: sl=1 -> ts ; sl=2 -> tp
+  const line=candidates.find(l=>norm(l.sl===1?l.ts:l.tp).includes('MADALENA')) || candidates[0];
+  if(!line) throw new Error('Linha 4031-10 não encontrada na SPTrans.');
+  lineCode=line.cl;
+  const stops=await api('/Parada/BuscarParadasPorLinha?codigoLinha='+lineCode);
+  const casa=(Array.isArray(stops)?stops:[]).filter(s=>norm((s.np||'')+' '+(s.ed||'')).includes('CASA GRANDE'));
+  const sel=$('stop'); sel.innerHTML='';
+  const list=casa.length?casa:stops;
+  list.forEach(s=>{
+    const o=document.createElement('option');o.value=s.cp;
+    o.textContent=(s.np||'Ponto')+' — '+(s.ed||'');
+    sel.appendChild(o);
+  });
+  const saved=localStorage.getItem('onibus4031.stop');
+  if(saved && [...sel.options].some(o=>o.value===saved)) sel.value=saved;
+  if(!casa.length) setStatus('Não achei ponto com “Casa Grande” no nome; escolha seu ponto na lista completa da linha.','warn');
+}
+function minutesUntil(hhmm, ref){
+  const now=new Date();
+  const [h,m]=String(hhmm).split(':').map(Number);
+  if(Number.isNaN(h)||Number.isNaN(m)) return null;
+  const t=new Date(now); t.setHours(h,m,0,0);
+  let diff=Math.round((t-now)/60000);
+  if(diff<-720) diff+=1440;
+  return diff;
+}
+async function forecast(){
+  const stop=$('stop').value;
+  if(!lineCode||!stop) return;
+  localStorage.setItem('onibus4031.stop',stop);
+  setStatus('Consultando a SPTrans…');
+  const data=await api('/Previsao?codigoParada='+encodeURIComponent(stop)+'&codigoLinha='+encodeURIComponent(lineCode));
+  const vehicles=data?.p?.l?.[0]?.vs||[];
+  const rows=vehicles.map(v=>({prefix:v.p,time:v.t,accessible:v.a,mins:minutesUntil(v.t)})).filter(v=>v.mins!==null).sort((a,b)=>a.mins-b.mins);
+  if(!rows.length){
+    $('eta').innerHTML='— <small>min</small>';
+    $('etaText').textContent='Nenhum ônibus da 4031 com previsão neste ponto agora. Pode ser fora do horário de operação ou sem veículo localizado.';
+    $('list').innerHTML='';
+  }else{
+    const first=rows[0];
+    $('eta').innerHTML=(first.mins<=0?'chegando':first.mins+' <small>min</small>');
+    $('etaText').textContent='Previsão de chegada às '+first.time+' no ponto selecionado.';
+    $('list').innerHTML=rows.slice(0,5).map(v=>`<div class="next"><span>Ônibus ${v.prefix}${v.accessible?' ♿':''}</span><strong>${v.time} · ${v.mins<=0?'chegando':v.mins+' min'}</strong></div>`).join('');
+  }
+  $('updated').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR')+(data?.hr?' · horário SPTrans '+data.hr:'')+'. Atualiza sozinho a cada 30 segundos.';
+  setStatus('Consulta funcionando.','mut');
+}
+async function start(){
+  const token=localStorage.getItem('onibus4031.token');
+  if(!token){$('setup').style.display='block';return}
+  $('setup').style.display='none';
+  try{
+    setStatus('Autenticando na SPTrans…');
+    await auth(token);
+    await discover();
+    await forecast();
+    clearInterval(timer); timer=setInterval(()=>forecast().catch(e=>setStatus(e.message,'err')),30000);
+  }catch(e){
+    console.error(e);
+    setStatus('Não consegui consultar: '+e.message+' Se o navegador bloquear a chamada direta à SPTrans, me avise que eu ajusto a rota do app.','err');
+    $('setup').style.display='block';
+  }
+}
+$('saveToken').onclick=()=>{
+  const t=$('token').value.trim();
+  if(!t){setStatus('Cole o token primeiro.','warn');return}
+  localStorage.setItem('onibus4031.token',t); $('token').value=''; start();
+};
+$('refresh').onclick=()=>start();
+$('stop').onchange=()=>forecast().catch(e=>setStatus(e.message,'err'));
+$('clearToken').onclick=()=>{localStorage.removeItem('onibus4031.token');location.reload()};
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+start();
+</script></body></html>
