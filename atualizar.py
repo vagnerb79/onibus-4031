@@ -32,3 +32,20 @@ out={'atualizado_em':datetime.now(timezone.utc).isoformat(),'hr':prev.get('hr'),
 with open('dados.json','w',encoding='utf-8') as f:
     json.dump(out,f,ensure_ascii=False,indent=1)
 print('gravado dados.json com',len(pontos),'pontos')
+
+# Diagnóstico (sem token): posições e busca de parada
+try:
+    pos=get('/Posicao/Linha',codigoLinha=line['cl'])
+    print('posicao veiculos sentido escolhido:',len(pos.get('vs') or []), 'hr',pos.get('hr'))
+except Exception as e: print('posicao erro',e)
+for cand in cands:
+    try:
+        pos=get('/Posicao/Linha',codigoLinha=cand['cl'])
+        print('posicao cl',cand['cl'],'sl',cand['sl'],'veiculos',len(pos.get('vs') or []))
+    except Exception as e: print('posicao cand erro',e)
+for termo in ['Casa Grande','CASA GRANDE']:
+    try:
+        found=get('/Parada/Buscar',termosBusca=termo)
+        print('parada buscar',termo,len(found) if isinstance(found,list) else type(found))
+        for f in (found or [])[:20]: print(' parada',f)
+    except Exception as e: print('parada buscar erro',e)
