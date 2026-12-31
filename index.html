@@ -25,7 +25,7 @@ button{background:var(--acc);color:#042114;font-weight:800;border:0}
 <section class="card">
 <div class="label">Linhas (pode marcar várias)</div>
 <div class="checks" id="lines"></div>
-<div id="status" class="mut">Carregando…</div>
+<div id="status" class="mut">Carregando linhas…</div>
 <button id="locate">📍 Usar minha localização</button>
 <p class="mut" id="locInfo">Toque no botão e permita a localização para ver a distância dos ônibus até você.</p>
 </section>
@@ -48,13 +48,15 @@ const STOP={lat:-23.599954,lon:-46.5136945,name:'Av. Casa Grande, 725'};
 let myPos=null,myMarker=null,watchId=null;
 const $=id=>document.getElementById(id);
 let dados=null,map,markers=[];
+try{
 map=L.map('map').setView([STOP.lat,STOP.lon],15);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+}catch(e){document.getElementById('map').innerHTML='<p style="padding:16px;color:#a7c9b8">Mapa não carregou nesta rede, mas a lista de ônibus abaixo funciona.</p>';map=null}
 function refPos(){return myPos}
 function distKm(a,b,c,d){const R=6371,r=x=>x*Math.PI/180;const h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function selectedLines(){return [...document.querySelectorAll('#lines input:checked')].map(i=>i.value)}
 function render(){
-  markers.forEach(m=>map.removeLayer(m));markers=[];
+  if(map)markers.forEach(m=>map.removeLayer(m));markers=[];
   const sel=selectedLines(); const rp=refPos();
   let vs=[];
   (dados?.linhas||[]).filter(l=>sel.includes(l.letreiro)).forEach(l=>{
@@ -63,15 +65,15 @@ function render(){
     });
   });
   vs.sort((a,b)=>(a.km??1e9)-(b.km??1e9));
-  vs.forEach(v=>{
+  if(map)vs.forEach(v=>{
     const m=L.marker([v.py,v.px],{icon:L.divIcon({className:'',html:'<div class="busIcon" style="--c:'+(COLORS[v.linha]||'#35d07f')+'">🚌</div>',iconSize:[30,30],iconAnchor:[15,15]})})
       .addTo(map).bindPopup(v.linha+' → '+v.destino+'<br>Ônibus '+v.p+(v.km!==null?'<br>'+v.km.toFixed(1)+' km de você':'')+(v.a?'<br>♿ acessível':''));
     markers.push(m);
   });
-  if(vs.length){
+  if(map&&vs.length){
     const pts=vs.slice(0,10).map(v=>[v.py,v.px]); if(rp)pts.push([rp.lat,rp.lon]); const bounds=L.latLngBounds(pts);
     map.fitBounds(bounds.pad(0.15));
-  } else map.setView(rp?[rp.lat,rp.lon]:[STOP.lat,STOP.lon],15);
+  } else if(map) map.setView(rp?[rp.lat,rp.lon]:[STOP.lat,STOP.lon],15);
   $('list').innerHTML=vs.length?vs.slice(0,6).map(v=>{
     if(v.km===null)return `<div class="row"><span><span style="color:${COLORS[v.linha]||'#35d07f'}">●</span> 🚌 ${v.linha} → ${v.destino} · ${v.p}${v.a?' ♿':''}</span><strong>ative sua localização</strong></div>`;
     const mins=Math.max(1,Math.round(v.km/18*60));
@@ -102,8 +104,8 @@ $('locate').onclick=()=>{
   if(watchId!==null)navigator.geolocation.clearWatch(watchId);
   watchId=navigator.geolocation.watchPosition(pos=>{
     myPos={lat:pos.coords.latitude,lon:pos.coords.longitude};
-    if(myMarker)map.removeLayer(myMarker);
-    myMarker=L.marker([myPos.lat,myPos.lon],{icon:L.divIcon({className:'',html:'<div class="stopIcon">🧍</div>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map).bindPopup('Você está aqui');
+    if(myMarker&&map)map.removeLayer(myMarker);
+    if(map)myMarker=L.marker([myPos.lat,myPos.lon],{icon:L.divIcon({className:'',html:'<div class="stopIcon">🧍</div>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map).bindPopup('Você está aqui');
     $('locInfo').textContent='Usando sua localização atual (precisão ~'+Math.round(pos.coords.accuracy)+' m). Distâncias calculadas a partir de você.';
     $('locate').textContent='📍 Localização ativa — tocar para atualizar';
     render();
