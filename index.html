@@ -113,17 +113,11 @@ $('locate').onclick=()=>{
     $('locInfo').textContent='Não consegui pegar sua localização ('+err.message+'). Confira se permitiu a localização para este site e toque de novo.';
   },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
 };
-$('refresh').onclick=()=>function showSaldo(){const v=localStorage.getItem('busunion.saldo');const t=localStorage.getItem('busunion.saldo.quando');$('saldoInfo').textContent=v?('Último saldo anotado: R$ '+v+(t?' em '+new Date(t).toLocaleString('pt-BR'):'')):'Nenhum saldo anotado ainda.';if(v)$('saldo').value=v}
-$('saveSaldo').onclick=()=>{const v=$('saldo').value.trim();if(!v)return;localStorage.setItem('busunion.saldo',v);localStorage.setItem('busunion.saldo.quando',new Date().toISOString());showSaldo()};
-showSaldo();
-load().catch(e=>$('status').textContent='Erro: '+e.message);
+$('refresh').onclick=()=>load().catch(e=>$('status').textContent='Erro: '+e.message);
 function showSaldo(){const v=localStorage.getItem('busunion.saldo');const t=localStorage.getItem('busunion.saldo.quando');$('saldoInfo').textContent=v?('Último saldo anotado: R$ '+v+(t?' em '+new Date(t).toLocaleString('pt-BR'):'')):'Nenhum saldo anotado ainda.';if(v)$('saldo').value=v}
 $('saveSaldo').onclick=()=>{const v=$('saldo').value.trim();if(!v)return;localStorage.setItem('busunion.saldo',v);localStorage.setItem('busunion.saldo.quando',new Date().toISOString());showSaldo()};
 showSaldo();
-load().catch(e=>$('status').textContent='Aguardando primeira atualização: '+e.message);
-setInterval(()=>function showSaldo(){const v=localStorage.getItem('busunion.saldo');const t=localStorage.getItem('busunion.saldo.quando');$('saldoInfo').textContent=v?('Último saldo anotado: R$ '+v+(t?' em '+new Date(t).toLocaleString('pt-BR'):'')):'Nenhum saldo anotado ainda.';if(v)$('saldo').value=v}
-$('saveSaldo').onclick=()=>{const v=$('saldo').value.trim();if(!v)return;localStorage.setItem('busunion.saldo',v);localStorage.setItem('busunion.saldo.quando',new Date().toISOString());showSaldo()};
-showSaldo();
-load().catch(()=>{}),60000);
+load().catch(e=>$('status').textContent='Erro ao carregar: '+e.message);
+setInterval(()=>load().catch(()=>{}),60000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
