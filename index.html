@@ -15,7 +15,7 @@ button{background:var(--acc);color:#042114;font-weight:800;border:0}
 #map{height:380px;border-radius:16px;overflow:hidden}
 .row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #1d4a38}.row:first-child{border:0}
 .mut{color:var(--mut)}.pill{display:inline-block;background:#16452f;color:#b9f4d2;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:700}
-.busIcon{background:#35d07f;color:#042114;border:2px solid #fff;border-radius:999px;font-weight:800;font-size:11px;text-align:center;line-height:26px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.busIcon{background:var(--c,#35d07f);color:#042114;border:2px solid #fff;border-radius:999px;font-weight:800;font-size:11px;text-align:center;line-height:26px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .stopIcon{background:#ffd166;color:#3a2a00;border:2px solid #fff;border-radius:999px;font-weight:800;font-size:14px;text-align:center;line-height:26px}
 </style></head><body><main class="wrap">
 <div class="pill">🚌 SPTrans · Olho Vivo</div>
@@ -29,12 +29,13 @@ button{background:var(--acc);color:#042114;font-weight:800;border:0}
 <div id="status" class="mut">Carregando…</div>
 </section>
 <section class="card"><div class="label">Mapa</div><div id="map"></div>
-<p class="mut">📍 amarelo = seu ponto (Av. Casa Grande, 725). 🚌 verde = ônibus da linha no sentido escolhido.</p></section>
+<p class="mut">📍 amarelo = seu ponto (Av. Casa Grande, 725).</p><p class="mut"><span style="color:#35d07f">●</span> 4031-10 &nbsp;<span style="color:#4da3ff">●</span> 5142-10 &nbsp;<span style="color:#ff8a5c">●</span> 4222-10 &nbsp;<span style="color:#c792ff">●</span> 314J-10</p></section>
 <section class="card"><div class="label">Ônibus mais perto do ponto</div><div id="list"></div>
 <button id="refresh">Atualizar agora</button><p class="mut" id="updated"></p></section>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+const COLORS={'4031-10':'#35d07f','5142-10':'#4da3ff','4222-10':'#ff8a5c','314J-10':'#c792ff'};
 const STOP={lat:-23.599954,lon:-46.5136945,name:'Av. Casa Grande, 725'};
 const $=id=>document.getElementById(id);
 let dados=null,map,markers=[];
@@ -58,7 +59,7 @@ function render(){
   localStorage.setItem('onibus.dir.'+$('line').value,String(dir.cl));
   const vs=(dir.veiculos||[]).map(v=>({...v,km:distKm(STOP.lat,STOP.lon,v.py,v.px)})).sort((a,b)=>a.km-b.km);
   vs.forEach(v=>{
-    const m=L.marker([v.py,v.px],{icon:L.divIcon({className:'',html:'<div class="busIcon">🚌</div>',iconSize:[30,30],iconAnchor:[15,15]})})
+    const m=L.marker([v.py,v.px],{icon:L.divIcon({className:'',html:'<div class="busIcon" style="--c:'+(COLORS[$('line').value]||'#35d07f')+'">🚌</div>',iconSize:[30,30],iconAnchor:[15,15]})})
       .addTo(map).bindPopup('Ônibus '+v.p+'<br>'+v.km.toFixed(1)+' km do ponto'+(v.a?'<br>♿ acessível':''));
     markers.push(m);
   });
@@ -68,7 +69,7 @@ function render(){
   } else map.setView([STOP.lat,STOP.lon],15);
   $('list').innerHTML=vs.length?vs.slice(0,6).map(v=>{
     const mins=Math.max(1,Math.round(v.km/18*60));
-    return `<div class="row"><span>🚌 ${v.p}${v.a?' ♿':''}</span><strong>${v.km.toFixed(1)} km · ~${mins} min</strong></div>`;
+    return `<div class="row"><span><span style="color:${COLORS[$('line').value]||'#35d07f'}">●</span> 🚌 ${v.p}${v.a?' ♿':''}</span><strong>${v.km.toFixed(1)} km · ~${mins} min</strong></div>`;
   }).join(''):'<p class="mut">Nenhum ônibus localizado neste sentido agora.</p>';
   $('status').textContent=vs.length+' ônibus localizado(s) no sentido '+dir.destino+'.';
 }
