@@ -1,7 +1,7 @@
 name: Atualizar previsão 4031
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
