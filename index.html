@@ -138,6 +138,7 @@ async function loadDados(){
   });
   const saved=localStorage.getItem('onibus4031.stop');
   if(saved && [...sel.options].some(o=>o.value===saved)) sel.value=saved;
+  else { const cg=[...sel.options].find(o=>norm(o.textContent).includes('CASA GRANDE')); if(cg) sel.value=cg.value; }
   $('setup').style.display='none';
   renderDados();
   clearInterval(timer); timer=setInterval(()=>loadDados().catch(()=>{}),60000);
@@ -145,7 +146,7 @@ async function loadDados(){
 function renderDados(){
   const stop=$('stop').value;
   const item=(dadosCache?.pontos||[]).find(i=>String(i.parada.cp)===String(stop));
-  const vehicles=item?.previsao?.p?.l?.[0]?.vs||[];
+  const vehicles=item?.veiculos||item?.previsao?.p?.l?.[0]?.vs||[];
   const rows=vehicles.map(v=>({prefix:v.p,time:v.t,accessible:v.a,mins:minutesUntil(v.t)})).filter(v=>v.mins!==null).sort((a,b)=>a.mins-b.mins);
   if(!rows.length){
     $('eta').innerHTML='— <small>min</small>';
